@@ -1,13 +1,12 @@
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS especificaciones_almacenamiento, especificaciones_psu, especificaciones_gabinete, 
-                     especificaciones_mobo, especificaciones_ram, especificaciones_cpu, 
-                     especificaciones_gpu, especificaciones_refrigeracion, productos, marcas, proveedores, categorias;
+DROP TABLE IF EXISTS producto_especificaciones, atributos, categorias, productos, marcas, proveedores;
 SET FOREIGN_KEY_CHECKS = 1;
 
+-- 1. TABLAS MAESTRAS
 CREATE TABLE marcas (
     id_marca INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
     nombre VARCHAR(50) NOT NULL,
-    pais_origen VARCHAR(50) -- Añadida la columna que faltaba
+    pais_origen VARCHAR(50)
 ) ENGINE=InnoDB;
 
 CREATE TABLE proveedores (
@@ -18,13 +17,14 @@ CREATE TABLE proveedores (
 
 CREATE TABLE categorias (
     id_categoria INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
-    nombre VARCHAR(50) NOT NULL
+    nombre VARCHAR(50) NOT NULL -- Ej: 'Gráficas', 'CPUs', 'Fuentes'
 ) ENGINE=InnoDB;
 
+-- 2. PRODUCTOS (Estructura base)
 CREATE TABLE productos (
     id_producto INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
     nombre VARCHAR(150) NOT NULL,
-    serie VARCHAR(100),
+    serie VARCHAR(100), -- Ej: 'Blackwell', 'Zen 5'
     id_marca INT UNSIGNED,
     id_proveedor INT UNSIGNED,
     id_categoria INT UNSIGNED,
@@ -36,38 +36,23 @@ CREATE TABLE productos (
     CONSTRAINT fk_producto_cat FOREIGN KEY (id_categoria) REFERENCES categorias(id_categoria)
 ) ENGINE=InnoDB;
 
--- Tablas de especificaciones detalladas
-CREATE TABLE especificaciones_gpu (
-    id_gpu INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
-    id_producto INT UNSIGNED NOT NULL,
-    vram_gb INT,
-    tipo_memoria VARCHAR(20),
-    frecuencia_mhz INT,
-    CONSTRAINT fk_gpu_prod FOREIGN KEY (id_producto) REFERENCES productos(id_producto) ON DELETE CASCADE
+-- 3. DICCIONARIO DE ATRIBUTOS (El "catálogo" de specs posibles)
+CREATE TABLE atributos (
+    id_atributo INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+    nombre_atributo VARCHAR(100) NOT NULL,
+    tipo_dato ENUM('decimal', 'int', 'string', 'boolean') DEFAULT 'string',
+    unidad_medida VARCHAR(20), -- Ej: 'GB', 'MHz', 'W', 'GHz'
+    id_categoria INT UNSIGNED, -- Opcional: Para saber qué atributos sugerir por categoría
+    FOREIGN KEY (id_categoria) REFERENCES categorias(id_categoria)
 ) ENGINE=InnoDB;
 
-CREATE TABLE especificaciones_cpu (
-    id_cpu INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
-    id_producto INT UNSIGNED NOT NULL,
-    nucleos INT,
-    hilos INT,
-    socket VARCHAR(20),
-    CONSTRAINT fk_cpu_prod FOREIGN KEY (id_producto) REFERENCES productos(id_producto) ON DELETE CASCADE
-) ENGINE=InnoDB;
-
-CREATE TABLE especificaciones_ram (
-    id_ram INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
-    id_producto INT UNSIGNED NOT NULL,
-    capacidad_gb INT,
-    tecnologia VARCHAR(10),
-    velocidad_mhz INT,
-    CONSTRAINT fk_ram_prod FOREIGN KEY (id_producto) REFERENCES productos(id_producto) ON DELETE CASCADE
-) ENGINE=InnoDB;
-
-CREATE TABLE especificaciones_almacenamiento (
-    id_storage INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
-    id_producto INT UNSIGNED NOT NULL,
-    tipo VARCHAR(50), -- NVMe, SATA SSD, HDD
-    capacidad_gb INT,
-    CONSTRAINT fk_storage_prod FOREIGN KEY (id_producto) REFERENCES productos(id_producto) ON DELETE CASCADE
+-- 4. VALORES DE ESPECIFICACIONES (Aquí vive la potencia del sistema)
+CREATE TABLE producto_especificaciones (
+    id_producto INT UNSIGNED,
+    id_atributo INT UNSIGNED,
+    valor_texto VARCHAR(255),    -- Para 'GDDR7', 'PCIe 5.0'
+    valor_numerico DECIMAL(10,2), -- Para 32, 600, 2.90
+    PRIMARY KEY (id_producto, id_atributo),
+    CONSTRAINT fk_espec_prod FOREIGN KEY (id_producto) REFERENCES productos(id_producto) ON DELETE CASCADE,
+    CONSTRAINT fk_espec_atrib FOREIGN KEY (id_atributo) REFERENCES atributos(id_atributo) ON DELETE CASCADE
 ) ENGINE=InnoDB;
